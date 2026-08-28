@@ -9,7 +9,7 @@ import '../../../domain/models/ssh_auth_method.dart';
 import '../../../domain/models/ssh_failure.dart';
 import '../../../domain/session/terminal_session.dart';
 import '../../../domain/session/terminal_session_state.dart';
-import '../widgets/key_accessory_bar.dart';
+import '../widgets/terminal_control_bar.dart';
 import '../widgets/terminal_surface.dart';
 
 class TerminalScreen extends ConsumerStatefulWidget {
@@ -165,7 +165,9 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
                     child: TerminalSurface(adapter: _adapter, focusNode: _focus),
                   ),
                 ),
-                KeyAccessoryBar(
+                TerminalControlBar(
+                  focusNode: _focus,
+                  onRun: s.sendCommand,
                   onKey: (key, {bool ctrl = false}) =>
                       s.sendKey(key, ctrl: ctrl),
                 ),
