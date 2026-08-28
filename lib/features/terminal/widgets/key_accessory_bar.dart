@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/terminal_key.dart';
+import 'chip_bar.dart';
 
 /// A phone has no Ctrl, Esc, Tab or arrow keys, so without this bar you cannot
 /// send Ctrl-C, exit htop or vim, tab-complete, or reach shell history.
@@ -28,71 +29,47 @@ class _KeyAccessoryBarState extends State<KeyAccessoryBar> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: SizedBox(
-        height: 48,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          children: [
-            _Chip(
-              label: 'Ctrl',
-              selected: _ctrlSticky,
-              onTap: () => setState(() => _ctrlSticky = !_ctrlSticky),
-            ),
-            _Chip(label: 'Esc', onTap: () => _send(TerminalKeyCode.escape)),
-            _Chip(label: 'Tab', onTap: () => _send(TerminalKeyCode.tab)),
-            _Chip(label: '←', onTap: () => _send(TerminalKeyCode.arrowLeft)),
-            _Chip(label: '↓', onTap: () => _send(TerminalKeyCode.arrowDown)),
-            _Chip(label: '↑', onTap: () => _send(TerminalKeyCode.arrowUp)),
-            _Chip(label: '→', onTap: () => _send(TerminalKeyCode.arrowRight)),
-            _Chip(label: '^C', onTap: () {
-              widget.onKey(TerminalKeyCode.keyC, ctrl: true);
-            }),
-            _Chip(label: '^D', onTap: () {
-              widget.onKey(TerminalKeyCode.keyD, ctrl: true);
-            }),
-          ],
+    return ChipBar(
+      builder: (metrics) => [
+        BarChip(
+          label: 'Ctrl',
+          metrics: metrics,
+          selected: _ctrlSticky,
+          onTap: () => setState(() => _ctrlSticky = !_ctrlSticky),
         ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.onTap, this.selected = false});
-
-  final String label;
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: selected ? scheme.primary : scheme.surface,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: scheme.outlineVariant),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.w600,
-              color: selected ? scheme.onPrimary : scheme.onSurface,
-            ),
-          ),
-        ),
-      ),
+        BarChip(
+            label: 'Esc',
+            metrics: metrics,
+            onTap: () => _send(TerminalKeyCode.escape)),
+        BarChip(
+            label: 'Tab',
+            metrics: metrics,
+            onTap: () => _send(TerminalKeyCode.tab)),
+        BarChip(
+            label: '←',
+            metrics: metrics,
+            onTap: () => _send(TerminalKeyCode.arrowLeft)),
+        BarChip(
+            label: '↓',
+            metrics: metrics,
+            onTap: () => _send(TerminalKeyCode.arrowDown)),
+        BarChip(
+            label: '↑',
+            metrics: metrics,
+            onTap: () => _send(TerminalKeyCode.arrowUp)),
+        BarChip(
+            label: '→',
+            metrics: metrics,
+            onTap: () => _send(TerminalKeyCode.arrowRight)),
+        BarChip(
+            label: '^C',
+            metrics: metrics,
+            onTap: () => widget.onKey(TerminalKeyCode.keyC, ctrl: true)),
+        BarChip(
+            label: '^D',
+            metrics: metrics,
+            onTap: () => widget.onKey(TerminalKeyCode.keyD, ctrl: true)),
+      ],
     );
   }
 }

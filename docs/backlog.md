@@ -214,6 +214,58 @@ persists it. Items 5, 6, 7, 11 and 12 block on item 1.
   assertion (`jsonEncode(profile)` contains no known secret) once
   `SecureServerRepository` exists. A grep cannot see a field added via a mixin.
 
+### 16. VPN pairing — bring a WireGuard tunnel up alongside a session
+- `lib/domain/ports/vpn_controller.dart` **(NEW — `Future<void> requestUp(String tunnel)`, `requestDown`)**
+- `lib/data/vpn/wireguard_intent_vpn_controller.dart` **(NEW — the only file that
+  knows the word "wireguard"; needs a `MethodChannel`, Dart cannot broadcast)**
+- `android/app/src/main/kotlin/.../MainActivity.kt` **(MODIFY — channel handler)**
+- `android/app/src/main/AndroidManifest.xml` **(MODIFY)**
+- `lib/domain/models/server_profile.dart` **(MODIFY — add `String? tunnelName`)**
+- `test/architecture_test.dart` **(MODIFY — confine the channel to `lib/data/vpn/`)**
+- **Type:** **CHANGE** — `ServerProfile` is persisted, so this rides on item 1's
+  serialisation. **Needs 1.**
+
+**Delegate to the installed client; do not embed WireGuard.** Android runs
+**one** `VpnService` at a time. An in-app implementation makes *this* app the
+system VPN provider, so it would preempt whatever VPN the user already relies on
+— and it drags the `wireguard-go` runtime plus private-key generation, storage,
+and rotation into an app whose stated constraint is *no backend, credentials in
+secure storage only*. The official client already solves all of that.
+
+**API, verified against the installed APK (1.0.20260315), not docs:**
+- Exported receiver `com.wireguard.android.model.TunnelManager$IntentReceiver`,
+  guarded by `com.wireguard.android.permission.CONTROL_TUNNELS`.
+- Actions `com.wireguard.android.action.SET_TUNNEL_UP` / `SET_TUNNEL_DOWN` /
+  `REFRESH_TUNNEL_STATES`; string extra **`tunnel`** = the tunnel's name.
+- `protectionLevel` is **dangerous** (`0x1`) → a runtime permission request the
+  user must approve, not a manifest-only grant.
+- API 30+ package visibility: the manifest needs
+  `<queries><package android:name="com.wireguard.android"/></queries>`, or the
+  broadcast silently goes nowhere.
+
+**The load-bearing constraint: it is a BroadcastReceiver, so it is
+fire-and-forget.** There is no result, no callback, no "tunnel is up" signal —
+and a broadcast to a package that is not installed fails silently. Never
+sequence `connect()` on the broadcast having been *sent*. Treat the VPN as a
+**precondition to probe, not a step to await**: send UP, then attempt the SSH
+connect under a bounded retry, and map exhaustion to its own
+`VpnUnavailableFailure` in `ssh_failure.dart` rather than letting it surface as
+the generic connect timeout from risks **A2** — otherwise the single most likely
+failure in this feature is indistinguishable from a mistyped host.
+
+**Two traps worth writing down before any code:**
+- Tunnel state is **global to the device**, but `tunnelName` on `ServerProfile`
+  reads as per-server. Two saved servers naming different tunnels cannot both be
+  connected. Decide and encode that; do not let the type imply otherwise.
+- Bringing a tunnel up **rewrites the route table** and can drop sockets already
+  open. Sessions held in `SessionRegistry` for other profiles may die as a side
+  effect of connecting a new one — which is exactly the class of surprise item 3
+  (observability) exists to make visible.
+
+**Never let a `.conf` into this app.** It carries the client private key, and
+parsing one here would put that key in this process's heap. Reference tunnels by
+name only; the config lives in WireGuard's own storage, imported by the user.
+
 ---
 
 ## TIER 4 — Do not touch unless it actually bites.
@@ -241,4 +293,4 @@ Carried from [android-risks.md](android-risks.md) Tier C so they are not lost:
 headline feature against a session method that already exists. Then **1 → 2 → 3**
 as one block (they interlock; splitting them means touching `providers.dart`
 three times). Then **5 → 6**, then **11 → 12** (cheap, and item 7 wants them),
-then **7**. Leave **13** last.
+then **7**. Leave **13** last. **16** is off the Friday path entirely — it needs a working tunnel and a real remote host before it can even be tested.
